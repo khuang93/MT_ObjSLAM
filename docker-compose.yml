@@ -1,0 +1,40 @@
+services:
+  mt-objslam:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BUILD_TYPE: "${BUILD_TYPE:-RelWithDebInfo}"
+    image: mt-objslam:cpu
+    working_dir: /workspace
+    environment:
+      DISPLAY: "${DISPLAY:-:0}"
+    volumes:
+      - "${DATASET_DIR:-./datasets}:/datasets:ro"
+      - "./output:/workspace/output"
+    stdin_open: true
+    tty: true
+
+  mt-objslam-cuda:
+    profiles: [cuda]
+    build:
+      context: .
+      dockerfile: Dockerfile.cuda
+      args:
+        BUILD_TYPE: "${BUILD_TYPE:-RelWithDebInfo}"
+    image: mt-objslam:cuda
+    working_dir: /workspace
+    environment:
+      DISPLAY: "${DISPLAY:-:0}"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    volumes:
+      - "${DATASET_DIR:-./datasets}:/datasets:ro"
+      - "./output:/workspace/output"
+    stdin_open: true
+    tty: true

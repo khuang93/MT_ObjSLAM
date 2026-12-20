@@ -1,0 +1,52 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "cpu-debug",
+      "displayName": "CPU Debug",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/cpu-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "MT_OBJSLAM_BUILD_CLI": "ON",
+        "MT_OBJSLAM_BUILD_GUI": "ON",
+        "MT_OBJSLAM_FETCH_PANGOLIN": "ON",
+        "WITH_CUDA": "OFF",
+        "WITH_FFMPEG": "OFF",
+        "WITH_OPENMP": "ON",
+        "WITH_PNG": "ON"
+      }
+    },
+    {
+      "name": "cpu-release",
+      "displayName": "CPU Release",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/cpu-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MT_OBJSLAM_BUILD_CLI": "ON",
+        "MT_OBJSLAM_BUILD_GUI": "ON",
+        "MT_OBJSLAM_FETCH_PANGOLIN": "ON",
+        "WITH_CUDA": "OFF",
+        "WITH_FFMPEG": "OFF",
+        "WITH_OPENMP": "ON",
+        "WITH_PNG": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "cpu-debug",
+      "configurePreset": "cpu-debug"
+    },
+    {
+      "name": "cpu-release",
+      "configurePreset": "cpu-release"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+.git
+.gitmodules
+build
+build-*
+cmake-build-*
+CMakeFiles
+CMakeCache.txt
+compile_commands.json
+output
+Profiler
+CudaBuild
+*.pyc
+__pycache__
+datasets
+*.bag
+*.zip
+*.tar.gz

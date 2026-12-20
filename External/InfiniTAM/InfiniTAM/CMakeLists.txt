@@ -38,7 +38,10 @@ ENDIF()
 # Add subdirectories #
 ######################
 
-ADD_SUBDIRECTORY(Apps)
+OPTION(INFINITAM_BUILD_APPS "Build the legacy InfiniTAM sample applications" ON)
+IF(INFINITAM_BUILD_APPS)
+  ADD_SUBDIRECTORY(Apps)
+ENDIF()
 ADD_SUBDIRECTORY(FernRelocLib)
 ADD_SUBDIRECTORY(InputSource)
 ADD_SUBDIRECTORY(ITMLib)

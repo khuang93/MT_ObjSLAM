@@ -1,40 +1,74 @@
 # MT_ObjSLAM
 
-This is the Repo of the master thesis of dense object SLAM. It is based on the dense slam algorithm InfiniTAM and will fuse the funcitonalities of Object Segmentation to reconstruct objects searately and use them to perform place recognition and loop closure.
+Dense object SLAM based on InfiniTAM, with persistent per-object reconstruction and loop-closure experiments. The `dev` branch provides a reproducible build workflow around the original C++ implementation.
 
-Clone the repo with its submodules: 
-```
-$ git clone --recurse-submodule
-```
-Dependencies:
-- All the InfiniTAM dependencies.
-- OpenMP
-- libpng++-dev (if using png files)
+## Quick start
 
-To make make the project:
+Clone the project and initialize the build dependency used by the GUI:
 
-```
-$ mkdir build
-$ cd build/
-$ cmake .. -DWITH_FFMPEG=false -DWITH_CUDA=false -DWITH_OPENMP=false -DWITH_PNG=true
-$ make
+```bash
+git clone --recurse-submodules https://github.com/khuang93/MT_ObjSLAM.git
+cd MT_ObjSLAM
+./scripts/bootstrap.sh
+cmake --preset cpu-release
+cmake --build --preset cpu-release
 ```
 
-Download the dataset which are already prepared with the segmentation: https://polybox.ethz.ch/index.php/s/JzVV2ZlGzMvVitW
+The executables are written to `build/cpu-release/bin/`. The headless target is `TrackerMapper_CLI`; the Pangolin target is `TrackerMapper`. A build without the GUI can be configured with `-DMT_OBJSLAM_BUILD_GUI=OFF`.
 
-Run the project:
+The main build options are:
 
+- `WITH_CUDA=OFF|ON` — enable the legacy InfiniTAM CUDA path.
+- `WITH_OPENMP=ON|OFF` — enable OpenMP acceleration.
+- `WITH_PNG=ON|OFF` — enable PNG image input.
+- `WITH_FFMPEG=OFF|ON` — enable the optional FFmpeg input path.
+- `WITH_GLUT=OFF|ON` — enable the legacy InfiniTAM sample applications; it is off for the modern MT_ObjSLAM targets.
+- `MT_OBJSLAM_FETCH_PANGOLIN=ON` — fetch Pangolin during CMake configure if the submodule is unavailable.
+
+The compatibility scripts in `build_scripts/` use an out-of-source Ninja build. For example:
+
+```bash
+./build_scripts/build.sh
+WITH_CUDA=OFF ./build_scripts/cmake_build_test_noCUDA.sh
 ```
-$ ./TrackerMapper [Path_To_Dataset]  [Frame_Number] [skipNumberOfFrames][saveSTL?] [STL_Frequency] [background cleanup?] [object cleanup?] [object tracking?]
+
+## Docker
+
+The CPU image installs system dependencies, supplies Pangolin when a checkout has not initialized the submodule, configures the project, and builds both application targets:
+
+```bash
+docker build -t mt-objslam:cpu .
+docker run --rm -it -v "$PWD/datasets:/datasets:ro" mt-objslam:cpu TrackerMapper_CLI /datasets/example 100
 ```
 
-Path_To_Dataset is the path to a dataset, for example home/living_room_traj1_frei_png/. Do not change the folder names of the dataset as the name serves as an identification of which kind of data format it has.
+Docker Compose provides the same CPU workflow and an optional NVIDIA CUDA profile:
 
-Frame_Number is a positiv integer number, which specifies how many frames will it Run.
+```bash
+docker compose build mt-objslam
+docker compose run --rm mt-objslam TrackerMapper_CLI /datasets/example 100
+docker compose --profile cuda build mt-objslam-cuda
+```
 
-skipNumberOfFrames: skip N frames after a frame is processed, only works in TUM Reader.
+Mount a dataset with `DATASET_DIR=/path/to/dataset`. The GUI requires a host display; set `DISPLAY` and pass the appropriate X11 socket/device mounts when running it.
 
-saveSTL = 0 is not save STL, other wise it will save STL model for each object.
+## Running the application
 
-STL_Frequency controls how often (every n frames) will STLs be saved.
+```text
+TrackerMapper [Path_To_Dataset] [Frame_Number] [skipNumberOfFrames] [saveSTL?] [STL_Frequency] [background cleanup?] [object cleanup?] [object tracking?]
+```
 
+`Path_To_Dataset` can point to a TUM RGB-D, Teddy, or prepared `RealisticRenderingDataset` directory. The dataset folder name selects the reader, so keep the original dataset folder names intact.
+
+- `Frame_Number` is the number of frames to process.
+- `skipNumberOfFrames` skips frames in the TUM reader.
+- `saveSTL` enables STL export when non-zero.
+- `STL_Frequency` controls how often STL output is written.
+- The final three flags control background cleanup, object cleanup, and object tracking.
+
+## Evaluation data
+
+The prepared segmentation dataset used by the original thesis is available at: https://polybox.ethz.ch/index.php/s/JzVV2ZlGzMvVitW
+
+## Historical baseline
+
+The repository remains an InfiniTAM-era research baseline. The CMake presets and Dockerfiles are the supported development path; `SetupEnv` retains the original workstation notes for historical reference.

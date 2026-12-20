@@ -1,11 +1,5 @@
-#!/bin/bash
-clear
+#!/usr/bin/env bash
+set -euo pipefail
 
-echo "cmake .."
-cmake ..  -DWITH_FFMPEG=false #-DWITH_CUDA=false
-
-echo "make"
-make
-
-echo "Run"
-./Mapper ../Dataset/RealisticRenderingDataset 1
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+exec "${SCRIPT_DIR}/build.sh" "$@"

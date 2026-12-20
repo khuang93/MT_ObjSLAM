@@ -1,11 +1,5 @@
-#!/bin/bash
-clear
+#!/usr/bin/env bash
+set -euo pipefail
 
-echo "cmake .."
-cmake ..  -DWITH_FFMPEG=false -DWITH_CUDA=false -DWITH_OPENMP=true -DWITH_PNG=true
-
-echo "make"
-make
-
-echo "Run"
-./Mapper ../Dataset/RealisticRenderingDataset
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+WITH_CUDA=OFF WITH_OPENMP=ON WITH_PNG=ON exec "${SCRIPT_DIR}/build.sh" "$@"
