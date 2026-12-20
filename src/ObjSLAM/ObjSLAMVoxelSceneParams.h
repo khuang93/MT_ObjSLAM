@@ -10,7 +10,19 @@
 /**
  * @brief switching argument between Background and non-background, need to switch for each operation involving access of voxels and hash table
  */
+// Host code and CUDA kernels use separate storage. CPU code must not access
+// a managed variable while kernels are executing on WSL.
+#ifdef __CUDACC__
+extern __device__ bool sceneIsBackgroundDevice;
+#endif
+#ifdef __CUDA_ARCH__
+#define sceneIsBackground sceneIsBackgroundDevice
+#else
 extern bool sceneIsBackground;
+#endif
+#ifndef COMPILE_WITHOUT_CUDA
+void ObjSLAMSyncCudaSceneBackground();
+#endif
 //#pragma omp threadprivate(sceneIsBackground) //only active when using parallel track and map
 
 extern bool saveSTL; //save STLs or not, set during program start

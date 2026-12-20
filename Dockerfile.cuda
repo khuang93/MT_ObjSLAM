@@ -1,7 +1,8 @@
-FROM nvidia/cuda:11.8.0-devel-ubuntu22.04
+FROM nvidia/cuda:12.8.1-devel-ubuntu22.04
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG BUILD_TYPE=RelWithDebInfo
+ARG CUDA_ARCHITECTURES=120
 
 ENV DEBIAN_FRONTEND=${DEBIAN_FRONTEND}
 ENV PATH="/workspace/build/bin:${PATH}"
@@ -45,6 +46,7 @@ RUN cmake \
       -DMT_OBJSLAM_BUILD_CLI=ON \
       -DMT_OBJSLAM_FETCH_PANGOLIN=OFF \
       -DWITH_CUDA=ON \
+      -DMT_OBJSLAM_CUDA_ARCHITECTURES="${CUDA_ARCHITECTURES}" \
       -DWITH_FFMPEG=OFF \
       -DWITH_OPENMP=ON \
       -DWITH_PNG=ON \

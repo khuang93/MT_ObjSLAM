@@ -24,6 +24,8 @@ set(MT_OBJSLAM_PANGOLIN_GIT_TAG "c2a6ef524401945b493f14f8b5b8aa76cc7d71a9"
 
 # These names are kept compatible with the legacy InfiniTAM CMake files.
 option(WITH_CUDA "Build with CUDA support" OFF)
+set(MT_OBJSLAM_CUDA_ARCHITECTURES "" CACHE STRING
+    "CUDA compute capabilities to compile, separated by semicolons (for example 120)")
 option(WITH_FFMPEG "Build with FFmpeg input support" OFF)
 option(WITH_OPENMP "Build with OpenMP support" ON)
 option(WITH_PNG "Build with libpng image support" ON)
@@ -58,7 +60,25 @@ if(WITH_PNG)
 endif()
 
 if(WITH_CUDA)
-  find_package(CUDAToolkit QUIET)
+  if(NOT MT_OBJSLAM_CUDA_ARCHITECTURES)
+    message(FATAL_ERROR
+            "Set MT_OBJSLAM_CUDA_ARCHITECTURES for a CUDA build (for example 120 for RTX 5090).")
+  endif()
+  set(CMAKE_CUDA_ARCHITECTURES "${MT_OBJSLAM_CUDA_ARCHITECTURES}" CACHE STRING
+      "CUDA architectures to compile" FORCE)
+  if(NOT CMAKE_CUDA_COMPILER)
+    if(CUDAToolkit_ROOT AND EXISTS "${CUDAToolkit_ROOT}/bin/nvcc")
+      set(CMAKE_CUDA_COMPILER "${CUDAToolkit_ROOT}/bin/nvcc")
+    elseif(DEFINED ENV{CUDA_HOME} AND EXISTS "$ENV{CUDA_HOME}/bin/nvcc")
+      set(CMAKE_CUDA_COMPILER "$ENV{CUDA_HOME}/bin/nvcc")
+    elseif(EXISTS "/usr/local/cuda/bin/nvcc")
+      set(CMAKE_CUDA_COMPILER "/usr/local/cuda/bin/nvcc")
+    endif()
+  endif()
+  enable_language(CUDA)
+  set(CMAKE_CUDA_STANDARD 17)
+  set(CMAKE_CUDA_STANDARD_REQUIRED ON)
+  find_package(CUDAToolkit REQUIRED)
 endif()
 
 # The original Pangolin fork is pinned as a submodule. FetchContent provides a

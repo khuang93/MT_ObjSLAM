@@ -26,6 +26,7 @@ CPUInstantiations.cpp
 
 SET(ITMLIB_TOPLEVEL_CUDA_SOURCES
 CUDAInstantiations.cu
+${CMAKE_CURRENT_SOURCE_DIR}/../../../../src/ObjSLAM/ObjSLAMCudaGlobals.cu
 )
 
 SET(ITMLIB_TOPLEVEL_HEADERS

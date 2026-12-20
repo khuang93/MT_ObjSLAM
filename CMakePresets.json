@@ -37,6 +37,23 @@
         "WITH_OPENMP": "ON",
         "WITH_PNG": "ON"
       }
+    },
+    {
+      "name": "cuda-release",
+      "displayName": "CUDA Release",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/cuda-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MT_OBJSLAM_BUILD_CLI": "ON",
+        "MT_OBJSLAM_BUILD_GUI": "ON",
+        "MT_OBJSLAM_FETCH_PANGOLIN": "ON",
+        "MT_OBJSLAM_CUDA_ARCHITECTURES": "120",
+        "WITH_CUDA": "ON",
+        "WITH_FFMPEG": "OFF",
+        "WITH_OPENMP": "ON",
+        "WITH_PNG": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -47,6 +64,10 @@
     {
       "name": "cpu-release",
       "configurePreset": "cpu-release"
+    },
+    {
+      "name": "cuda-release",
+      "configurePreset": "cuda-release"
     }
   ]
 }

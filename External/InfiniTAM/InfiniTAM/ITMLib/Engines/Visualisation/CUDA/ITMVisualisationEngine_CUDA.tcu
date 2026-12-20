@@ -3,7 +3,34 @@
 #include "ITMVisualisationEngine_CUDA.h"
 #include "ITMVisualisationHelpers_CUDA.h"
 
+#include <type_traits>
+#include <utility>
+
 using namespace ITMLib;
+
+template<class TVoxel, class = void>
+struct ITMHasViewCount : std::false_type {};
+
+template<class TVoxel>
+struct ITMHasViewCount<TVoxel, std::void_t<decltype(std::declval<TVoxel&>().view_count)>> : std::true_type {};
+
+template<class TVoxel>
+__global__ void incrementVisibleVoxelViewCounts(TVoxel *voxelData, const ITMHashEntry *hashTable,
+                                                const int *visibleEntryIDs, int noVisibleEntries)
+{
+    if constexpr (ITMHasViewCount<TVoxel>::value) {
+        const int visibleId = blockIdx.x * blockDim.x + threadIdx.x;
+        if (visibleId >= noVisibleEntries) return;
+
+        const ITMHashEntry &entry = hashTable[visibleEntryIDs[visibleId]];
+        if (entry.ptr < 0) return;
+
+        const int voxelStart = entry.ptr * SDF_BLOCK_SIZE3;
+        for (int voxelOffset = 0; voxelOffset < SDF_BLOCK_SIZE3; ++voxelOffset) {
+            ++voxelData[voxelStart + voxelOffset].view_count;
+        }
+    }
+}
 
 inline dim3 getGridSize(dim3 taskSize, dim3 blockSize)
 {
@@ -61,6 +88,35 @@ ITMRenderState_VH* ITMVisualisationEngine_CUDA<TVoxel, ITMVoxelBlockHash>::Creat
 template<class TVoxel, class TIndex>
 void ITMVisualisationEngine_CUDA<TVoxel, TIndex>::FindVisibleBlocks(const ITMScene<TVoxel,TIndex> *scene, const ORUtils::SE3Pose *pose, const ITMIntrinsics *intrinsics, ITMRenderState *renderState) const
 {
+}
+
+template<class TVoxel, class TIndex>
+void ITMVisualisationEngine_CUDA<TVoxel, TIndex>::FindVisibleBlocksAndUpdateViewCount(
+        ITMScene<TVoxel, TIndex> *scene, const ORUtils::SE3Pose *pose, const ITMIntrinsics *intrinsics,
+        ITMRenderState *renderState) const
+{
+    FindVisibleBlocks(scene, pose, intrinsics, renderState);
+}
+
+template<class TVoxel>
+void ITMVisualisationEngine_CUDA<TVoxel, ITMVoxelBlockHash>::FindVisibleBlocksAndUpdateViewCount(
+        ITMScene<TVoxel, ITMVoxelBlockHash> *scene, const ORUtils::SE3Pose *pose,
+        const ITMIntrinsics *intrinsics, ITMRenderState *renderState) const
+{
+    FindVisibleBlocks(scene, pose, intrinsics, renderState);
+
+    if constexpr (ITMHasViewCount<TVoxel>::value) {
+        const ITMRenderState_VH *renderStateVH = static_cast<const ITMRenderState_VH *>(renderState);
+        const int noVisibleEntries = renderStateVH->noVisibleEntries;
+        if (noVisibleEntries == 0) return;
+
+        const int blockSize = 256;
+        const int gridSize = (noVisibleEntries + blockSize - 1) / blockSize;
+        incrementVisibleVoxelViewCounts<TVoxel><<<gridSize, blockSize>>>(
+            scene->localVBA.GetVoxelBlocks(), scene->index.GetEntries(),
+            renderStateVH->GetVisibleEntryIDs(), noVisibleEntries);
+        ORcudaKernelCheck;
+    }
 }
 
 template<class TVoxel>

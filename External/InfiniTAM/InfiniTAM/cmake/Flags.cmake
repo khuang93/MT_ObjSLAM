@@ -22,9 +22,15 @@ IF(${CMAKE_SYSTEM} MATCHES "Darwin")
   ENDIF()
 ENDIF()
 
-# If on Linux, make sure that C++11 support is enabled.
+# If on Linux, keep the legacy C++11 flag for CPU-only builds. CUDA
+# translation units select C++17 in the top-level CMakeLists.txt, so avoid passing nvcc
+# conflicting -std options when CUDA is enabled.
 IF(${CMAKE_SYSTEM} MATCHES "Linux")
-  SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11 -pthread")
+  IF(WITH_CUDA)
+    SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread")
+  ELSE()
+    SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11 -pthread")
+  ENDIF()
 ENDIF()
 
 # If on Windows and using Visual Studio:

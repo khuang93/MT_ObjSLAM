@@ -18,3 +18,5 @@ Profiler
 CudaBuild
 .idea/*
 
+
+/src/ObjSLAM/build-cuda*/
