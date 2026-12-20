@@ -102,7 +102,7 @@ void ObjectView<TVoxel, TIndex>::SetListOfObjects(
 
     int labelIndex = 0;
 
-    auto single_obj_ITMView = std::make_shared<ITMLib::ITMView>(calibration, imgSize_rgb, imgSize_d, false);
+    auto single_obj_ITMView = std::make_shared<ITMLib::ITMView>(calibration, imgSize_rgb, imgSize_d, useGPU);
 
 #ifdef WITH_OPENMP
 #pragma omp parallel for
@@ -138,6 +138,12 @@ void ObjectView<TVoxel, TIndex>::SetListOfObjects(
       }
     }
 
+    if (useGPU) {
+        single_obj_ITMView->depth->UpdateDeviceFromHost();
+        single_obj_ITMView->rgb->UpdateDeviceFromHost();
+        single_obj_ITMView->depthConfidence->UpdateDeviceFromHost();
+    }
+
     //set all object instance map
     if (labelIndex != 0) {
       //label
@@ -161,7 +167,7 @@ void ObjectView<TVoxel, TIndex>::SetListOfObjects(
   }
 
   //background
-  bg_itmview = make_shared<ITMLib::ITMView>(calibration, imgSize_rgb, imgSize_d, false);
+  bg_itmview = make_shared<ITMLib::ITMView>(calibration, imgSize_rgb, imgSize_d, useGPU);
 
   auto new_obj_instance = std::make_shared<ObjectInstance<TVoxel, TIndex>>
       (label_ptr_bg);
@@ -199,6 +205,11 @@ void ObjectView<TVoxel, TIndex>::SetListOfObjects(
   }
 
 
+  if (useGPU) {
+    bg_itmview->depth->UpdateDeviceFromHost();
+    bg_itmview->rgb->UpdateDeviceFromHost();
+    bg_itmview->depthConfidence->UpdateDeviceFromHost();
+  }
   new_obj_instance->SetAnchorView_ITM(bg_itmview);
 
   Object_View_Tup<TVoxel, TIndex> object_view_tuple(new_obj_instance, bg_itmview);

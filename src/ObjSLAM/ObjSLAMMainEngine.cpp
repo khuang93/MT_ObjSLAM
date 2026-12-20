@@ -20,6 +20,11 @@ int ObjSLAMMainEngine::ReadNext() {
 
     wholeView->depth->SetFrom(reader->depth_img.get(), ORUtils::Image<float>::CPU_TO_CPU);
     wholeView->rgb->SetFrom(reader->rgb_img.get(), ORUtils::Image<Vector4u>::CPU_TO_CPU);
+    if (internalSettings->deviceType == ITMLib::ITMLibSettings::DEVICE_CUDA) {
+        wholeView->depth->UpdateDeviceFromHost();
+        wholeView->rgb->UpdateDeviceFromHost();
+        wholeView->depthConfidence->UpdateDeviceFromHost();
+    }
     bool isKeyFrame = true;
 //   if(isKeyFrame){
     label_img_vector = reader->label_img_vector;

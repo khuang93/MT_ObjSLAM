@@ -80,6 +80,12 @@ namespace ObjSLAM {
         const ITMLib::ITMSceneParams *sceneParams_ptr_obj;
 
         ITMLib::ITMDenseMapper<TVoxel, TIndex> *denseMapper;
+        // CUDA reconstruction and tracking share these buffers with the CPU
+        // multi-object raycaster and voxel cleanup routines.
+        MemoryDeviceType SceneMemoryType() const {
+            return settings->deviceType == ITMLib::ITMLibSettings::DEVICE_CUDA
+                   ? MEMORYDEVICE_SHARED : MEMORYDEVICE_CPU;
+        }
         std::vector<std::shared_ptr<ObjectClassLabel_Group<TVoxel, TIndex>>> label_ptr_vector;
 
         /**

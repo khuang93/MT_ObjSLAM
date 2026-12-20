@@ -80,7 +80,8 @@ public:
     ObjSLAMMainEngine(std::shared_ptr<ITMLib::ITMLibSettings> _settings, std::shared_ptr<ITMLib::ITMLibSettings> _settings_obj,shared_ptr<DatasetReader> _reader)
             : internalSettings(_settings),internalSettings_obj(_settings_obj) ,reader(_reader) {
         imgSize = Vector2i(640, 480);
-        wholeView = make_shared<ITMLib::ITMView>(*reader->GetCalib(),imgSize,imgSize,false);
+        wholeView = make_shared<ITMLib::ITMView>(*reader->GetCalib(),imgSize,imgSize,
+                 internalSettings->deviceType == ITMLib::ITMLibSettings::DEVICE_CUDA);
             sceneIsBackground = true;
         mappingEngine = std::make_shared<ObjSLAM::ObjSLAMMappingEngine<ITMVoxel, ITMVoxelIndex>>(internalSettings,internalSettings_obj,
                                                                                                  reader->GetCalib(),

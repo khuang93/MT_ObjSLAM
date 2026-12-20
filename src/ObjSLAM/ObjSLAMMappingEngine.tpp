@@ -25,26 +25,10 @@ namespace ObjSLAM {
                                                           ObjUChar4Image *_rgb,
                                                           LabelImgVector _label_img_vector) {
 
-        if (settings->deviceType != ITMLib::ITMLibSettings::DEVICE_CUDA) {
-            this->view = std::make_shared<ObjectView<TVoxel, TIndex>>(*calib,
-                                                                      imgSize,
-                                                                      imgSize,
-                                                                      false,
-                                                                      _depth,
-                                                                      _rgb,
-                                                                      _label_img_vector);
-            this->view_vec.push_back(view);
-
-        } else {
-            this->view = std::make_shared<ObjectView<TVoxel, TIndex>>(*calib,
-                                                                      imgSize,
-                                                                      imgSize,
-                                                                      false,
-                                                                      _depth,
-                                                                      _rgb,
-                                                                      _label_img_vector);
-            this->view_vec.push_back(view);
-        }
+        const bool useGPU = settings->deviceType == ITMLib::ITMLibSettings::DEVICE_CUDA;
+        this->view = std::make_shared<ObjectView<TVoxel, TIndex>>(*calib, imgSize, imgSize,
+                                                                useGPU, _depth, _rgb, _label_img_vector);
+        this->view_vec.push_back(view);
 
         this->UpdateViewPose();
 
@@ -146,12 +130,18 @@ namespace ObjSLAM {
                     }
 
                     //Create a new scene for the new object
+                    const MemoryDeviceType sceneMemoryType = SceneMemoryType();
                     auto obj_inst_scene_ptr = std::make_shared<ObjectInstanceScene<TVoxel, TIndex>>(
                             sceneIsBackground ? sceneParams_ptr : sceneParams_ptr_obj,
-                            useSwapping,
-                            MEMORYDEVICE_CPU);
+                            useSwapping, sceneMemoryType);
                     obj_inst_ptr->SetScene(obj_inst_scene_ptr);
+#ifndef COMPILE_WITHOUT_CUDA
+                    if (sceneMemoryType == MEMORYDEVICE_SHARED) ObjSLAMSyncCudaSceneBackground();
+#endif
                     denseMapper->ResetScene(obj_inst_ptr->GetScene().get());
+#ifndef COMPILE_WITHOUT_CUDA
+                    if (sceneMemoryType == MEMORYDEVICE_SHARED) ORcudaSafeCall(cudaDeviceSynchronize());
+#endif
 
                     //Create and set render states
                     std::shared_ptr<ITMLib::ITMRenderState> renderState_ptr(
@@ -161,7 +151,7 @@ namespace ObjSLAM {
                                                           imgSize,
                                                           settings->sceneParams.viewFrustum_min,
                                                           settings->sceneParams.viewFrustum_max,
-                                                          MEMORYDEVICE_CPU));
+                                                          sceneMemoryType));
                     std::shared_ptr<ITMLib::ITMRenderState> renderState_above_ptr(
                             new ITMLib::ITMRenderState_VH((sceneIsBackground
                                                            ? ITMLib::ITMVoxelBlockHash::noTotalEntries_BG
@@ -169,7 +159,7 @@ namespace ObjSLAM {
                                                           imgSize,
                                                           settings->sceneParams.viewFrustum_min,
                                                           settings->sceneParams.viewFrustum_max,
-                                                          MEMORYDEVICE_CPU));
+                                                          sceneMemoryType));
 
                     std::shared_ptr<ITMLib::ITMRenderState> renderState_far_ptr(
                             new ITMLib::ITMRenderState_VH((sceneIsBackground
@@ -178,12 +168,12 @@ namespace ObjSLAM {
                                                           imgSize,
                                                           settings->sceneParams.viewFrustum_min,
                                                           settings->sceneParams.viewFrustum_max,
-                                                          MEMORYDEVICE_CPU));
+                                                          sceneMemoryType));
                     obj_inst_ptr->SetRenderState(renderState_ptr, renderState_above_ptr);
                     obj_inst_ptr->SetRenderStateFar(renderState_far_ptr);
 
                     //Create and set tracking states
-                    auto t_state_ptr = std::make_shared<ITMLib::ITMTrackingState>(imgSize, MEMORYDEVICE_CPU);
+                    auto t_state_ptr = std::make_shared<ITMLib::ITMTrackingState>(imgSize, sceneMemoryType);
                     t_state_ptr->pose_d->SetFrom(this->t_state->pose_d);
                     obj_inst_ptr->SetTrackingState(t_state_ptr);
 
@@ -204,6 +194,9 @@ namespace ObjSLAM {
                                               obj_inst_ptr->GetRenderState().get());
                         this->t_controller->Track(obj_inst_ptr->GetTrackingState().get(),
                                                   obj_inst_ptr->GetCurrentView().get());
+#ifndef COMPILE_WITHOUT_CUDA
+                        if (SceneMemoryType() == MEMORYDEVICE_SHARED) ORcudaSafeCall(cudaDeviceSynchronize());
+#endif
                         if (tmp_t_state->trackerResult == ITMTrackingState::TRACKING_FAILED) {
                             tmp_t_state->pose_d->SetFrom(this->t_state->pose_d);
                         } else {
@@ -322,6 +315,9 @@ namespace ObjSLAM {
 
         if (!obj_inst_ptr.get()->CheckIsBackground()) {
             sceneIsBackground = false;
+#ifndef COMPILE_WITHOUT_CUDA
+            if (SceneMemoryType() == MEMORYDEVICE_SHARED) ObjSLAMSyncCudaSceneBackground();
+#endif
 
             ORUtils::SE3Pose anchor_pose = obj_inst_ptr->GetAnchorView()->GetCameraPose().GetSE3Pose();
 
@@ -332,6 +328,9 @@ namespace ObjSLAM {
 
             denseMapper->UpdateVisibleList(itmview.get(), tmp_t_state.get(), scene,
                                            obj_inst_ptr->GetRenderState().get(), true);
+#ifndef COMPILE_WITHOUT_CUDA
+            if (SceneMemoryType() == MEMORYDEVICE_SHARED) ORcudaSafeCall(cudaDeviceSynchronize());
+#endif
             obj_inst_ptr->GetRenderState()->raycastResult->Clear();
 
             t_controller->Prepare(tmp_t_state.get(),
@@ -341,6 +340,9 @@ namespace ObjSLAM {
                                   obj_inst_ptr->GetRenderState().get());
         } else {
             sceneIsBackground = true;
+#ifndef COMPILE_WITHOUT_CUDA
+            if (SceneMemoryType() == MEMORYDEVICE_SHARED) ObjSLAMSyncCudaSceneBackground();
+#endif
 
             this->t_state->trackerResult = ITMLib::ITMTrackingState::TRACKING_GOOD;
             denseMapper->ProcessFrame(BG_object_ptr->GetCurrentView().get(),
@@ -355,6 +357,9 @@ namespace ObjSLAM {
                                            BG_object_ptr->GetRenderState().get(),
                                            true);
 
+#ifndef COMPILE_WITHOUT_CUDA
+            if (SceneMemoryType() == MEMORYDEVICE_SHARED) ORcudaSafeCall(cudaDeviceSynchronize());
+#endif
             BG_object_ptr->GetRenderState()->raycastResult->Clear();
             //BG renderstate
 

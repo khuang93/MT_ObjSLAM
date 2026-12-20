@@ -8,5 +8,6 @@
 enum MemoryDeviceType
 {
   MEMORYDEVICE_CPU,
-  MEMORYDEVICE_CUDA
+  MEMORYDEVICE_CUDA,
+  MEMORYDEVICE_SHARED // CUDA managed memory accessed by both host and device
 };

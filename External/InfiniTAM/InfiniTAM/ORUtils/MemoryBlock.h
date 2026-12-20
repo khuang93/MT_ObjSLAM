@@ -28,11 +28,12 @@ namespace ORUtils
 	{
 	protected:
 		bool isAllocated_CPU, isAllocated_CUDA, isMetalCompatible;
+		bool isManaged = false;
 		/** Pointer to memory on CPU host. */
-		DEVICEPTR(T)* data_cpu;
+		DEVICEPTR(T)* data_cpu = nullptr;
 
 		/** Pointer to memory on GPU, if available. */
-		DEVICEPTR(T)* data_cuda;
+		DEVICEPTR(T)* data_cuda = nullptr;
 
 #ifdef COMPILE_WITH_METAL
 		void *data_metalBuffer;
@@ -48,6 +49,7 @@ namespace ORUtils
 		{
 			switch (memoryType)
 			{
+			case MEMORYDEVICE_SHARED:
 			case MEMORYDEVICE_CPU: return data_cpu;
 			case MEMORYDEVICE_CUDA: return data_cuda;
 			}
@@ -60,6 +62,7 @@ namespace ORUtils
 		{
 			switch (memoryType)
 			{
+			case MEMORYDEVICE_SHARED:
 			case MEMORYDEVICE_CPU: return data_cpu;
 			case MEMORYDEVICE_CUDA: return data_cuda;
 			}
@@ -101,6 +104,13 @@ namespace ORUtils
 			switch (memoryType)
 			{
 				case MEMORYDEVICE_CPU: Allocate(dataSize, true, false, true); break;
+				case MEMORYDEVICE_SHARED:
+#ifndef COMPILE_WITHOUT_CUDA
+					AllocateManaged(dataSize);
+					break;
+#else
+					throw std::runtime_error("Shared CUDA memory requires CUDA support");
+#endif
 				case MEMORYDEVICE_CUDA:
 				{
 #ifndef NDEBUG // When building in debug mode always allocate both on the CPU and the GPU
@@ -120,7 +130,7 @@ namespace ORUtils
 		{
 			if (isAllocated_CPU) memset(data_cpu, defaultValue, dataSize * sizeof(T));
 #ifndef COMPILE_WITHOUT_CUDA
-			if (isAllocated_CUDA) ORcudaSafeCall(cudaMemset(data_cuda, defaultValue, dataSize * sizeof(T)));
+			if (isAllocated_CUDA && !isManaged) ORcudaSafeCall(cudaMemset(data_cuda, defaultValue, dataSize * sizeof(T)));
 #endif
 		}
 
@@ -138,7 +148,10 @@ namespace ORUtils
 				bool allocate_CUDA = this->isAllocated_CUDA;
 				bool metalCompatible = this->isMetalCompatible;
 
-				this->Free();
+#ifndef COMPILE_WITHOUT_CUDA
+				if (isManaged) this->AllocateManaged(newDataSize);
+				else
+#endif
 				this->Allocate(newDataSize, allocate_CPU, allocate_CUDA, metalCompatible);
 			}
 
@@ -148,14 +161,14 @@ namespace ORUtils
 		/** Transfer data from CPU to GPU, if possible. */
 		void UpdateDeviceFromHost() const {
 #ifndef COMPILE_WITHOUT_CUDA
-			if (isAllocated_CUDA && isAllocated_CPU)
+			if (isAllocated_CUDA && isAllocated_CPU && !isManaged)
 				ORcudaSafeCall(cudaMemcpy(data_cuda, data_cpu, dataSize * sizeof(T), cudaMemcpyHostToDevice));
 #endif
 		}
 		/** Transfer data from GPU to CPU, if possible. */
 		void UpdateHostFromDevice() const {
 #ifndef COMPILE_WITHOUT_CUDA
-			if (isAllocated_CUDA && isAllocated_CPU)
+			if (isAllocated_CUDA && isAllocated_CPU && !isManaged)
 				ORcudaSafeCall(cudaMemcpy(data_cpu, data_cuda, dataSize * sizeof(T), cudaMemcpyDeviceToHost));
 #endif
 		}
@@ -189,6 +202,7 @@ namespace ORUtils
 		{
 			switch(memoryType)
 			{
+				case MEMORYDEVICE_SHARED:
 				case MEMORYDEVICE_CPU:
 				{
 					return this->data_cpu[n];
@@ -260,8 +274,29 @@ namespace ORUtils
 			}
 		}
 
+#ifndef COMPILE_WITHOUT_CUDA
+		// Callers must synchronize CUDA work before accessing managed buffers on the CPU.
+		void AllocateManaged(size_t newDataSize)
+		{
+			Free();
+			dataSize = newDataSize;
+			data_cpu = nullptr;
+			if (dataSize != 0) ORcudaSafeCall(cudaMallocManaged((void**)&data_cpu, dataSize * sizeof(T)));
+			data_cuda = data_cpu;
+			isManaged = isAllocated_CPU = isAllocated_CUDA = true;
+		}
+#endif
+
 		void Free()
 		{
+#ifndef COMPILE_WITHOUT_CUDA
+			if (isManaged) {
+				if (data_cpu != nullptr) ORcudaSafeCall(cudaFree(data_cpu));
+				data_cpu = data_cuda = nullptr;
+				isManaged = isAllocated_CPU = isAllocated_CUDA = false;
+				return;
+			}
+#endif
 			if (isAllocated_CPU)
 			{
 				int allocType = 0;
@@ -310,6 +345,7 @@ namespace ORUtils
 #ifdef COMPILE_WITH_METAL
 			std::swap(this->data_metalBuffer, rhs.data_metalBuffer);
 #endif
+			std::swap(this->isManaged, rhs.isManaged);
 			std::swap(this->isAllocated_CPU, rhs.isAllocated_CPU);
 			std::swap(this->isAllocated_CUDA, rhs.isAllocated_CUDA);
 			std::swap(this->isMetalCompatible, rhs.isMetalCompatible);

@@ -37,6 +37,7 @@ namespace ObjSLAM {
     class ObjectView : public enable_shared_from_this<ObjectView<TVoxel, TIndex>> {
     private:
         bool is_RGB_D_aligned = false;
+        bool useGPU = false;
 
         ObjCameraPose *camera_Pose;
 
@@ -107,7 +108,7 @@ namespace ObjSLAM {
                    ObjUChar4Image *_rgb,
                    LabelImgVector _label_img_vector) :
                 calibration(_calibration), imgSize_rgb(_imgSize_rgb), imgSize_d(_imgSize_d),
-                depth_Image(_depth), rgb_Image(_rgb), label_img_vector(_label_img_vector) {
+                depth_Image(_depth), rgb_Image(_rgb), label_img_vector(_label_img_vector), useGPU(useGPU) {
                     if(calibration.trafo_rgb_to_depth.calib==calibration.trafo_rgb_to_depth.calib_inv){
                         is_RGB_D_aligned=true;
                     }

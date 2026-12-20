@@ -24,7 +24,8 @@ ObjSLAMTrackingEngine::ObjSLAMTrackingEngine(const std::shared_ptr<ITMLib::ITMLi
 
   t_controller = std::make_shared<ITMTrackingController>(tracker, settings.get());
 
-  t_state = std::make_shared<ITMLib::ITMTrackingState>(imgSize, MEMORYDEVICE_CPU);
+  t_state = std::make_shared<ITMLib::ITMTrackingState>(imgSize,
+      settings->deviceType == ITMLib::ITMLibSettings::DEVICE_CUDA ? MEMORYDEVICE_SHARED : MEMORYDEVICE_CPU);
   t_state->Reset();
 }
 
@@ -37,6 +38,9 @@ ObjSLAMTrackingEngine::~ObjSLAMTrackingEngine(){
 
 shared_ptr<ITMLib::ITMTrackingState> ObjSLAMTrackingEngine::TrackFrame(ITMLib::ITMView *view) {
   this->t_controller.get()->Track(t_state.get(), view);
+#ifndef COMPILE_WITHOUT_CUDA
+  if (settings->deviceType == ITMLib::ITMLibSettings::DEVICE_CUDA) ORcudaSafeCall(cudaDeviceSynchronize());
+#endif
   if(t_state->trackerResult==ITMTrackingState::TRACKING_FAILED){
     t_state->pose_d->SetFrom(&pose_prev);
   }else{
