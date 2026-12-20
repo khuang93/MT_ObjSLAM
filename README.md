@@ -72,3 +72,19 @@ The prepared segmentation dataset used by the original thesis is available at: h
 ## Historical baseline
 
 The repository remains an InfiniTAM-era research baseline. The CMake presets and Dockerfiles are the supported development path; `SetupEnv` retains the original workstation notes for historical reference.
+
+### Generating masks for TUM RGB-D
+
+The public TUM RGB-D sequences do not include object instance masks. Generate
+compatible masks with the optional Ultralytics segmentation tool.
+
+Install dependencies with: python -m pip install -r requirements-masks.txt
+
+Then run: python scripts/generate_masks.py C:\path\to\rgbd_dataset_freiburg1_desk2 --device cpu
+
+The default YOLO26 nano segmentation checkpoint is downloaded automatically
+by Ultralytics on first use. It writes one 640x480 integer mask per detected
+instance to pixel_label, which is the format expected by the legacy TUM
+reader. Use --model yolo11n-seg.pt for the stable YOLO11 checkpoint, or
+provide a fine-tuned checkpoint for objects outside the pretrained classes.
+Use --classes to restrict detections to selected COCO class IDs.
