@@ -80,16 +80,12 @@ void ObjectView<TVoxel, TIndex>::SetListOfObjects(
     }
   }*/
 
-#ifdef WITH_OPENMP
-#pragma omp parallel for
-#endif
+  // Label grouping mutates the shared label_ptr_vector and is intentionally
+  // serial to avoid races in AddLabelToVector.
   for (LabelImgVector::iterator it = label_img_vector.begin(); it != label_img_vector.end(); ++it) {
 
     //skip labels with pixels less than count_TH=40;
     int count_non0_pix=0;
-#ifdef WITH_OPENMP
-#pragma omp parallel for
-#endif
     //it over pixels
 
     for (int i = 0; i < (*it)->dataSize; ++i) {

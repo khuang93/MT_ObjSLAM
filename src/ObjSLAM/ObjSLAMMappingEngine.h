@@ -73,8 +73,11 @@ namespace ObjSLAM {
         std::shared_ptr<ITMLib::ITMRenderState> renderState_RenderAbove;
 
         std::shared_ptr<ObjectInstance<TVoxel, TIndex>> BG_object_ptr;
-        std::shared_ptr<ITMLib::ITMSceneParams> sceneParams_ptr;
-        std::shared_ptr<ITMLib::ITMSceneParams> sceneParams_ptr_obj;
+        // These parameter objects are owned by settings/settings_obj. Keeping
+        // them as shared_ptrs would make this class attempt to delete members
+        // of those settings objects during destruction.
+        const ITMLib::ITMSceneParams *sceneParams_ptr;
+        const ITMLib::ITMSceneParams *sceneParams_ptr_obj;
 
         ITMLib::ITMDenseMapper<TVoxel, TIndex> *denseMapper;
         std::vector<std::shared_ptr<ObjectClassLabel_Group<TVoxel, TIndex>>> label_ptr_vector;
@@ -128,8 +131,8 @@ namespace ObjSLAM {
             visualisationEngine_BG = new ITMLib::ITMVisualisationEngine_CPU<TVoxel, TIndex>;
 
 
-            sceneParams_ptr = std::shared_ptr<ITMLib::ITMSceneParams>(&(this->settings->sceneParams));
-            sceneParams_ptr_obj = std::shared_ptr<ITMLib::ITMSceneParams>(&(this->settings_obj->sceneParams));
+            sceneParams_ptr = &this->settings->sceneParams;
+            sceneParams_ptr_obj = &this->settings_obj->sceneParams;
             ReserveVectors(totFrames);
 
 

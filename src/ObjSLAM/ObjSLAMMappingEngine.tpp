@@ -103,7 +103,7 @@ namespace ObjSLAM {
                             newObject = false;
                         } else {
                             //Set the background flag to false
-                            sceneIsBackground == false;
+                            sceneIsBackground = false;
                             //Perform overlapping check in 2D and 3D
                             newObject = !(this->CheckIsSameObject2D(existing_obj_ptr, obj_inst_ptr) &&
                                           CheckIsSameObject3D(existing_obj_ptr, obj_inst_ptr));
@@ -147,7 +147,7 @@ namespace ObjSLAM {
 
                     //Create a new scene for the new object
                     auto obj_inst_scene_ptr = std::make_shared<ObjectInstanceScene<TVoxel, TIndex>>(
-                            sceneIsBackground ? sceneParams_ptr.get() : sceneParams_ptr_obj.get(),
+                            sceneIsBackground ? sceneParams_ptr : sceneParams_ptr_obj,
                             useSwapping,
                             MEMORYDEVICE_CPU);
                     obj_inst_ptr->SetScene(obj_inst_scene_ptr);
@@ -221,9 +221,8 @@ namespace ObjSLAM {
 
         if (imgNumber > 1 && do_Obj_tracking) RefineTrackingResult();
 
-#ifdef WITH_OPENMP
-#pragma omp parallel for private(sceneIsBackground)
-#endif
+        // ProcessOneObject shares denseMapper and t_controller. Running this
+        // loop in parallel causes concurrent writes into InfiniTAM state.
         for (int i = 0; i < active_obj_ptr_vector.size(); i++) {
             ObjectInstance_ptr<TVoxel, TIndex> obj_inst_ptr = active_obj_ptr_vector.at(i);
             //ProcessOneObject
@@ -430,7 +429,9 @@ namespace ObjSLAM {
         sceneIsBackground = false;
         active_obj_ptr_vector.clear();
         active_obj_ptr_vector.push_back(BG_object_ptr);
-#pragma omp parallel for private(sceneIsBackground)
+        // Each visibility pass updates the global sceneIsBackground switch and
+        // uses the same visualisation engine. It must remain serial across
+        // background and object scenes.
         for (size_t i = 1; i < this->obj_inst_ptr_vector.size(); ++i) { //start from1 to skip BG
 
             const ObjectInstance_ptr<TVoxel, TIndex> obj_inst_ptr = obj_inst_ptr_vector.at(i);
@@ -1071,9 +1072,9 @@ namespace ObjSLAM {
         img_above->ChangeDims(BG_object_ptr->GetRenderState().get()->raycastImage->noDims);
 
 
-#ifdef WITH_OPENMP
-#pragma omp parallel for private(sceneIsBackground)
-#endif
+        // The renderer relies on global sceneIsBackground and a shared
+        // visualisation engine, so rendering different object scenes in
+        // parallel can select the wrong hash-table dimensions.
         for (int i = 0; i < obj_inst_ptr_vector.size(); ++i) {
             auto obj_inst_ptr = obj_inst_ptr_vector.at(i);
             sceneIsBackground = obj_inst_ptr->CheckIsBackground();
@@ -1133,9 +1134,8 @@ namespace ObjSLAM {
 
         this->img_above = std::make_shared<ObjUChar4Image>(imgSize, MEMORYDEVICE_CPU);
 
-#ifdef WITH_OPENMP
-#pragma omp parallel for private(sceneIsBackground)
-#endif
+        // See RenderAllObjImages: visualisationEngine_BG is shared and the
+        // background/object layout is selected by global state.
         for (int i = 0; i < active_obj_ptr_vector.size(); ++i) {
 
             auto obj_inst_ptr = active_obj_ptr_vector.at(i);
@@ -1174,18 +1174,14 @@ namespace ObjSLAM {
         auto *pose_visualize = this->t_state->pose_d;
 
 
-#ifdef WITH_OPENMP
-#pragma omp parallel for private(sceneIsBackground)
-#endif
+        // Do not render separate scenes concurrently: InfiniTAM uses the
+        // global sceneIsBackground flag while traversing the hash tables.
         for (size_t i = 0; i < this->label_ptr_vector.size(); ++i) {
             std::shared_ptr<ObjectClassLabel_Group<TVoxel, TIndex>>
                     label_ptr = label_ptr_vector.at(i);
             std::vector<ObjectInstance_ptr<TVoxel, TIndex>> &
                     obj_inst_vec = (label_ptr.get()->GetObjPtrVector());
             cout << *label_ptr.get() << " : " << obj_inst_vec.size() << endl;
-#ifdef WITH_OPENMP
-#pragma omp parallel for private(sceneIsBackground)
-#endif
             for (size_t j = 0; j < obj_inst_vec.size(); ++j) {
                 ObjectInstance_ptr<TVoxel, TIndex> obj_inst_ptr = obj_inst_vec.at(j);
 //save stl
@@ -1365,4 +1361,5 @@ namespace ObjSLAM {
         }
     }
 }
+
 
