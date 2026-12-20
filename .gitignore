@@ -20,3 +20,9 @@ CudaBuild
 
 
 /src/ObjSLAM/build-cuda*/
+
+# TrackerMapper runtime outputs
+BG_Above[0-9]*.ppm
+Label_*.Object*.Frame*.ppm
+trackingResults.txt
+trackingResults_refined.txt
