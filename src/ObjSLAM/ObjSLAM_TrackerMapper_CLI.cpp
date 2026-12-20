@@ -33,6 +33,9 @@
 
 #include <ctime>
 #include <sys/time.h>
+#ifndef COMPILE_WITHOUT_CUDA
+#include <cuda_runtime_api.h>
+#endif
 
 
 
@@ -61,8 +64,17 @@ bool do_Obj_tracking = true;
  */
 int main(int argc, char **argv) {
 
-
-
+#ifndef COMPILE_WITHOUT_CUDA
+    int cudaDeviceCount = 0;
+    const cudaError_t cudaStatus = cudaGetDeviceCount(&cudaDeviceCount);
+    if (cudaStatus != cudaSuccess || cudaDeviceCount == 0) {
+        std::cerr << "CUDA startup failed: "
+                  << (cudaStatus == cudaSuccess ? "no CUDA device is visible" : cudaGetErrorString(cudaStatus))
+                  << ". Check that the NVIDIA driver is available and supports this CUDA runtime.\n";
+        return 1;
+    }
+    std::cout << "CUDA devices available: " << cudaDeviceCount << std::endl;
+#endif
 
     //TODO Debug output
     cout << "**Hello SLAM World!" << endl;
@@ -104,7 +116,11 @@ int main(int argc, char **argv) {
     //0.1f, 5, 0.01f, 0.1, 6.0, false  0.04f, 100, 0.005f, 0.2f, 5.0f, false
 //  float mu, int maxW, float voxelSize, float viewFrustum_min, float viewFrustum_max, bool stopIntegratingAtMaxW
 
+#ifdef COMPILE_WITHOUT_CUDA
     internalSettings->deviceType = ITMLib::ITMLibSettings::DEVICE_CPU;
+#else
+    internalSettings->deviceType = ITMLib::ITMLibSettings::DEVICE_CUDA;
+#endif
 
 
 //  LPD_Dataset_Reader reader(path, imgSize);

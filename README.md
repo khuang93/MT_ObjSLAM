@@ -18,7 +18,7 @@ The executables are written to `build/cpu-release/bin/`. The headless target is 
 
 The main build options are:
 
-- `WITH_CUDA=OFF|ON` — enable the legacy InfiniTAM CUDA path.
+- `WITH_CUDA=OFF|ON` — enable the legacy InfiniTAM CUDA path. For CUDA builds, set `MT_OBJSLAM_CUDA_ARCHITECTURES` to the target compute capability (for example `120` for RTX 5090), especially when configuring inside Docker or WSL where CMake cannot query the GPU.
 - `WITH_OPENMP=ON|OFF` — enable OpenMP acceleration.
 - `WITH_PNG=ON|OFF` — enable PNG image input.
 - `WITH_FFMPEG=OFF|ON` — enable the optional FFmpeg input path.
@@ -30,11 +30,13 @@ The compatibility scripts in `build_scripts/` use an out-of-source Ninja build. 
 ```bash
 ./build_scripts/build.sh
 WITH_CUDA=OFF ./build_scripts/cmake_build_test_noCUDA.sh
+cmake --preset cuda-release
+cmake --build --preset cuda-release
 ```
 
 ## Docker
 
-The CPU image installs system dependencies, supplies Pangolin when a checkout has not initialized the submodule, configures the project, and builds both application targets:
+The CPU image installs system dependencies, supplies Pangolin when a checkout has not initialized the submodule, configures the project, and builds both application targets. The CUDA image uses CUDA 12.8 and targets Blackwell (`120`) by default; set `CUDA_ARCHITECTURES` to another compute capability when building for a different GPU:
 
 ```bash
 docker build -t mt-objslam:cpu .
@@ -64,6 +66,31 @@ TrackerMapper [Path_To_Dataset] [Frame_Number] [skipNumberOfFrames] [saveSTL?] [
 - `saveSTL` enables STL export when non-zero.
 - `STL_Frequency` controls how often STL output is written.
 - The final three flags control background cleanup, object cleanup, and object tracking.
+
+### Running with CUDA
+
+The `cuda-release` preset builds the CUDA tracker and reconstruction engine.
+The multi-object raycasting and voxel cleanup stages still use the CPU.
+Configure a CUDA toolkit and compute capability compatible with your GPU, then
+run the GUI from the repository root:
+
+```bash
+cmake --preset cuda-release
+cmake --build --preset cuda-release
+./build/cuda-release/bin/TrackerMapper /path/to/rgbd_dataset_freiburg1_desk2/ 6
+```
+
+Under WSL, if CUDA initialization crashes in `libnvidia-ptxjitcompiler.so.1`,
+check that the Windows driver's PTX JIT compiler is used instead of a separate
+Linux driver package. Locate the WSL driver directory containing that library
+and prepend it to `LD_LIBRARY_PATH` before launching:
+
+```bash
+wsl_ptxjit=$(find /usr/lib/wsl/drivers -name libnvidia-ptxjitcompiler.so.1 -print -quit)
+if [ -n "$wsl_ptxjit" ]; then
+  export LD_LIBRARY_PATH="${wsl_ptxjit%/*}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+```
 
 ## Evaluation data
 
